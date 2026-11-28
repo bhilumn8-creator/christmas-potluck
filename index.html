@@ -86,6 +86,8 @@ input[type=text]:focus,button:focus-visible,a:focus-visible{outline:4px solid va
 .tags{display:flex;flex-direction:column;gap:6px;align-items:flex-end;flex:0 0 auto}
 .tag2{font-size:14px;font-weight:800;padding:4px 10px;border-radius:999px;white-space:nowrap}
 .t-yes{background:var(--green);color:#fff}.t-maybe{background:var(--gold);color:var(--ink)}.t-no{background:#ddd;color:#333}.t-we{background:var(--red);color:#fff}
+.chg{font:inherit;font-size:15px;font-weight:800;background:#fff;border:2px solid var(--green);color:var(--green);border-radius:999px;padding:6px 14px;cursor:pointer;min-height:36px}
+.guest{cursor:pointer}
 .empty{background:#fff;border:2px dashed var(--green);border-radius:14px;padding:18px;text-align:center;font-weight:700;margin-top:18px}
 .table{background:#fff;border:2px solid var(--green);border-radius:14px;padding:16px 18px;margin-top:18px}
 .table h3{font-size:22px;color:var(--green);margin-bottom:8px}
@@ -260,7 +262,7 @@ footer a{color:var(--gold);font-size:24px;text-decoration:none;display:inline-bl
       <h3>What's on the table so far</h3>
       <ul id="tableList"></ul>
     </div>
-    <p class="muted">Changed your mind? Send the form again with the same name. Your newest answer wins.</p>
+    <p class="muted">Need to change something? Tap your name, fix it, and save.</p>
   </div>
 </section>
 
@@ -389,10 +391,20 @@ $('form').addEventListener('submit',function(e){e.preventDefault();
   $('doneText').textContent=no?'Thanks for letting us know, '+name+'.':'Thanks, '+name+'. You’re on the list. Christmas Day, 3 to 8 PM, Building B.';
   if(!no)confetti();setTimeout(load,2500);setTimeout(load,7000);
  }).catch(function(){msg.className='msg err';msg.textContent='That didn’t go through. Check your internet and try again, or call Brad at 417-920-6719.';
- }).then(function(){btn.disabled=false;btn.textContent='Send it to Brad';});
+ }).then(function(){btn.disabled=false;sendLabel='Send it to Brad';btn.textContent=sendLabel;});
 });
-$('again').addEventListener('click',function(){$('done').hidden=true;$('form').hidden=false;$('name').value='';$('bring').value='';$('name').focus();});
+$('again').addEventListener('click',function(){$('done').hidden=true;$('form').hidden=false;$('name').value='';$('bring').value='';$('msg').textContent='';$('name').focus();});
 
+var sendLabel='Send it to Brad';
+function press(field,v){var g=document.querySelector('.opts[data-field="'+field+'"]');Array.prototype.forEach.call(g.children,function(c){c.setAttribute('aria-pressed',c.dataset.v===v?'true':'false')});state[field]=v||'';}
+function edit(g){$('done').hidden=true;$('form').hidden=false;$('name').value=g.name;
+ press('coming',g.coming);press('we',g.we);
+ var no=g.coming==="Can't make it";$('q-count').hidden=no;$('q-bring').hidden=no;$('q-we').hidden=no;
+ state.count=g.count||1;$('countOut').textContent=state.count;$('bring').value=g.bring||'';
+ state.weTouched=true;state.weCount=g.players||state.count;syncWe();
+ sendLabel='Save my changes';$('send').textContent=sendLabel;
+ var m=$('msg');m.className='msg';m.textContent='Changing the answer for '+g.name+'. Fix what you need, then tap Save.';
+ $('rsvp').scrollIntoView();}
 /* live list (JSONP so it works anywhere) */
 var seq=0;
 function load(){var cb='__potluck'+(++seq),s=document.createElement('script'),done=false;
@@ -420,6 +432,8 @@ function render(r){var rows=(r&&r.table&&r.table.rows)||[],by={},order=[],wi=-1;
   var tg=document.createElement('div');tg.className='tags';
   var a=document.createElement('span');a.className='tag2 '+(yes?'t-yes':maybe?'t-maybe':'t-no');a.textContent=yes?'Coming':maybe?'Maybe':'Can’t make it';tg.appendChild(a);
   if(g.we==='Yes'&&(yes||maybe)){var w=document.createElement('span');w.className='tag2 t-we';w.textContent='White Elephant'+(g.players>1?' \u00d7'+g.players:'');tg.appendChild(w);}
+  var cb=document.createElement('button');cb.type='button';cb.className='chg';cb.textContent='Change';cb.setAttribute('aria-label','Change the answer for '+g.name);tg.appendChild(cb);
+  d.addEventListener('click',function(){edit(g)});
   d.appendChild(l);d.appendChild(tg);list.appendChild(d);});
  $('s-people').textContent=people;$('s-dishes').textContent=dishes;$('s-we').textContent=we;
  $('tableBox').hidden=!tl.children.length;
