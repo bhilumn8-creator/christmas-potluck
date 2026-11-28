@@ -223,6 +223,15 @@ footer a{color:var(--gold);font-size:24px;text-decoration:none;display:inline-bl
             <button type="button" class="opt" aria-pressed="false" data-v="Not sure yet">Not sure</button>
           </div>
         </div>
+        <div class="q" id="q-weCount" hidden>
+          <span class="lab" id="l-weCount">How many of you are playing?</span>
+          <small>Each player brings one wrapped gift from home.</small>
+          <div class="step" role="group" aria-labelledby="l-weCount">
+            <button type="button" id="wminus" aria-label="One fewer player">&minus;</button>
+            <output id="weOut" aria-live="polite">1</output>
+            <button type="button" id="wplus" aria-label="One more player">+</button>
+          </div>
+        </div>
         <button type="submit" class="send" id="send">Send it to Brad</button>
         <div class="msg" id="msg" role="status" aria-live="polite"></div>
       </form>
@@ -243,7 +252,7 @@ footer a{color:var(--gold);font-size:24px;text-decoration:none;display:inline-bl
     <div class="stats">
       <div class="stat"><b id="s-people">0</b><span>people coming</span></div>
       <div class="stat"><b id="s-dishes">0</b><span>bringing something</span></div>
-      <div class="stat"><b id="s-we">0</b><span>in the White Elephant</span></div>
+      <div class="stat"><b id="s-we">0</b><span>people in the White Elephant</span></div>
     </div>
     <div id="listState" class="empty">Loading the list…</div>
     <div class="list" id="list"></div>
@@ -336,9 +345,10 @@ footer a{color:var(--gold);font-size:24px;text-decoration:none;display:inline-bl
 (function(){
 var FORM='https://docs.google.com/forms/d/e/1FAIpQLSfLSIBDNRIyAJEmkC5_jPDWWMhTDz0udYANiGV8hei6SsgscA/formResponse';
 var SHEET='https://docs.google.com/spreadsheets/d/17Z0eV42rjfPVE33XPxU8rcUeyQyd-C7GYtqG9sEjXzA/gviz/tq?gid=1037327652&headers=1&tqx=out:json;responseHandler:';
-var E={name:'entry.1435041162',coming:'entry.2073469841',count:'entry.337900590',bring:'entry.61264809',we:'entry.405248054'};
+var E={name:'entry.1435041162',coming:'entry.2073469841',count:'entry.337900590',bring:'entry.61264809',we:'entry.405248054',weCount:'entry.2064183778'};
 var $=function(id){return document.getElementById(id)};
-var state={coming:'',we:'',count:1};
+var state={coming:'',we:'',count:1,weCount:1,weTouched:false};
+function syncWe(){if(!state.weTouched||state.weCount>state.count)state.weCount=state.count;if(state.weCount<1)state.weCount=1;$('weOut').textContent=state.weCount;var no=state.coming==="Can't make it";$('q-weCount').hidden=no||state.we!=='Yes'||state.count<2;}
 
 /* countdown */
 (function(){var d=new Date(2026,11,25,15,0,0),n=new Date(),days=Math.ceil((d-n)/864e5),el=$('count');
@@ -354,9 +364,12 @@ Array.prototype.forEach.call(document.querySelectorAll('.opts'),function(g){
   Array.prototype.forEach.call(g.children,function(c){c.setAttribute('aria-pressed',c===b?'true':'false')});
   state[g.dataset.field]=b.dataset.v;
   if(g.dataset.field==='coming'){var no=b.dataset.v==="Can't make it";$('q-count').hidden=no;$('q-bring').hidden=no;$('q-we').hidden=no;}
+  syncWe();
  });});
-$('minus').addEventListener('click',function(){state.count=Math.max(1,state.count-1);$('countOut').textContent=state.count});
-$('plus').addEventListener('click',function(){state.count=Math.min(30,state.count+1);$('countOut').textContent=state.count});
+$('minus').addEventListener('click',function(){state.count=Math.max(1,state.count-1);$('countOut').textContent=state.count;syncWe()});
+$('plus').addEventListener('click',function(){state.count=Math.min(30,state.count+1);$('countOut').textContent=state.count;syncWe()});
+$('wminus').addEventListener('click',function(){state.weTouched=true;state.weCount=Math.max(1,state.weCount-1);syncWe()});
+$('wplus').addEventListener('click',function(){state.weTouched=true;state.weCount=Math.min(state.count,state.weCount+1);syncWe()});
 Array.prototype.forEach.call(document.querySelectorAll('.chip'),function(c){c.addEventListener('click',function(){var i=$('bring');i.value=i.value?i.value+', '+c.textContent.toLowerCase():c.textContent;})});
 
 function confetti(){if(matchMedia('(prefers-reduced-motion:reduce)').matches)return;var cols=['#E9B44C','#B3202A','#14452F','#FFFFFF'];
@@ -368,7 +381,7 @@ $('form').addEventListener('submit',function(e){e.preventDefault();
  if(!state.coming){msg.className='msg err';msg.textContent='Tap Yes, Maybe or Can’t make it.';return;}
  var no=state.coming==="Can't make it",p=new URLSearchParams();
  p.append(E.name,name);p.append(E.coming,state.coming);
- if(!no){p.append(E.count,String(state.count));var b=$('bring').value.trim();if(b)p.append(E.bring,b);if(state.we)p.append(E.we,state.we);}
+ if(!no){p.append(E.count,String(state.count));var b=$('bring').value.trim();if(b)p.append(E.bring,b);if(state.we)p.append(E.we,state.we);if(state.we==='Yes')p.append(E.weCount,String(Math.min(state.weCount,state.count)));}
  var btn=$('send');btn.disabled=true;btn.textContent='Sending…';
  fetch(FORM,{method:'POST',mode:'no-cors',body:p}).then(function(){
   $('form').hidden=true;$('done').hidden=false;
@@ -390,21 +403,23 @@ function load(){var cb='__potluck'+(++seq),s=document.createElement('script'),do
  s.src=SHEET+cb+'&_='+Date.now();document.head.appendChild(s);}
 function fail(){if($('list').children.length)return;var b=$('listState');b.hidden=false;b.textContent='The list is taking a nap. It will try again in a minute.';}
 function cell(c,i){var x=c[i];if(!x||x.v===null||x.v===undefined)return '';return String(x.v).trim();}
-function render(r){var rows=(r&&r.table&&r.table.rows)||[],by={},order=[];
+function render(r){var rows=(r&&r.table&&r.table.rows)||[],by={},order=[],wi=-1;
+ ((r&&r.table&&r.table.cols)||[]).forEach(function(c,i){if(/playing White Elephant/i.test(c.label||''))wi=i;});
  rows.forEach(function(row){var c=row.c||[],name=cell(c,1);if(!name)return;var k=name.toLowerCase();
   if(!(k in by))order.push(k);
-  var n=parseInt(cell(c,3),10);by[k]={name:name,coming:cell(c,2),count:(n>0&&n<100)?n:1,bring:cell(c,4),we:cell(c,5)};});
+  var n=parseInt(cell(c,3),10);by[k]={name:name,coming:cell(c,2),count:(n>0&&n<100)?n:1,bring:cell(c,4),we:cell(c,5)};
+  var g0=by[k],wn=wi>=0?parseInt(cell(c,wi),10):NaN;g0.players=g0.we==='Yes'?((wn>=1&&wn<=g0.count)?wn:g0.count):0;});
  var people=0,dishes=0,we=0,list=$('list'),tl=$('tableList');list.textContent='';tl.textContent='';
  var skip=/^(no|none|nothing|n\/a|na|just myself|just me|myself)\W*$/i;
  order.forEach(function(k){var g=by[k],yes=g.coming==='Yes',maybe=g.coming==='Maybe';
-  if(yes)people+=g.count;var has=g.bring&&!skip.test(g.bring)&&(yes||maybe);if(has)dishes++;if(g.we==='Yes'&&(yes||maybe))we++;
+  if(yes)people+=g.count;var has=g.bring&&!skip.test(g.bring)&&(yes||maybe);if(has)dishes++;if(g.we==='Yes'&&(yes||maybe))we+=g.players;
   var d=document.createElement('div');d.className='guest';
   var l=document.createElement('div'),nm=document.createElement('div');nm.className='nm';nm.textContent=g.name+((yes||maybe)&&g.count>1?' · '+g.count+' people':'');l.appendChild(nm);
   if(has){var br=document.createElement('div');br.className='br';br.textContent='Bringing: '+g.bring;l.appendChild(br);
    var li=document.createElement('li');li.textContent=g.bring+' ('+g.name+')';tl.appendChild(li);}
   var tg=document.createElement('div');tg.className='tags';
   var a=document.createElement('span');a.className='tag2 '+(yes?'t-yes':maybe?'t-maybe':'t-no');a.textContent=yes?'Coming':maybe?'Maybe':'Can’t make it';tg.appendChild(a);
-  if(g.we==='Yes'&&(yes||maybe)){var w=document.createElement('span');w.className='tag2 t-we';w.textContent='White Elephant';tg.appendChild(w);}
+  if(g.we==='Yes'&&(yes||maybe)){var w=document.createElement('span');w.className='tag2 t-we';w.textContent='White Elephant'+(g.players>1?' \u00d7'+g.players:'');tg.appendChild(w);}
   d.appendChild(l);d.appendChild(tg);list.appendChild(d);});
  $('s-people').textContent=people;$('s-dishes').textContent=dishes;$('s-we').textContent=we;
  $('tableBox').hidden=!tl.children.length;
