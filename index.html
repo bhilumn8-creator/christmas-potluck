@@ -236,6 +236,14 @@ footer a{color:var(--gold);font-size:24px;text-decoration:none;display:inline-bl
         </div>
         <button type="submit" class="send" id="send">Send it to Brad</button>
         <div class="msg" id="msg" role="status" aria-live="polite"></div>
+        <div style="text-align:center"><button type="button" class="linkbtn" id="rm" hidden style="color:var(--red)">Remove this entry from the list</button></div>
+        <div id="rmc" hidden style="margin-top:14px;border:2px solid var(--red);border-radius:12px;padding:14px;text-align:center">
+          <p id="rmq" style="font-weight:800"></p>
+          <div class="opts" style="grid-template-columns:repeat(2,1fr);margin-top:10px">
+            <button type="button" class="opt" id="rmYes" style="border-color:var(--red);color:var(--red)">Yes, remove it</button>
+            <button type="button" class="opt" id="rmNo">No, keep it</button>
+          </div>
+        </div>
       </form>
       <div class="done" id="done" hidden>
         <h3 id="doneTitle">Got it!</h3>
@@ -262,7 +270,7 @@ footer a{color:var(--gold);font-size:24px;text-decoration:none;display:inline-bl
       <h3>What's on the table so far</h3>
       <ul id="tableList"></ul>
     </div>
-    <p class="muted">Need to change something? Tap your name, fix it, and save.</p>
+    <p class="muted">Need to change or remove something? Tap your name.</p>
   </div>
 </section>
 
@@ -385,19 +393,25 @@ $('form').addEventListener('submit',function(e){e.preventDefault();
  p.append(E.name,name);p.append(E.coming,state.coming);
  if(!no){p.append(E.count,String(state.count));var b=$('bring').value.trim();if(b)p.append(E.bring,b);if(state.we)p.append(E.we,state.we);if(state.we==='Yes')p.append(E.weCount,String(Math.min(state.weCount,state.count)));}
  var btn=$('send');btn.disabled=true;btn.textContent='Sending…';
- fetch(FORM,{method:'POST',mode:'no-cors',body:p}).then(function(){
+ var old=(editing&&editing.trim().toLowerCase()!==name.toLowerCase())?removal(editing):Promise.resolve();
+ old.then(function(){return fetch(FORM,{method:'POST',mode:'no-cors',body:p})}).then(function(){
   $('form').hidden=true;$('done').hidden=false;
   $('doneTitle').textContent=no?'We’ll miss you!':(state.coming==='Maybe'?'Got it!':'See you there!');
   $('doneText').textContent=no?'Thanks for letting us know, '+name+'.':'Thanks, '+name+'. You’re on the list. Christmas Day, 3 to 8 PM, Building B.';
   if(!no)confetti();setTimeout(load,2500);setTimeout(load,7000);
  }).catch(function(){msg.className='msg err';msg.textContent='That didn’t go through. Check your internet and try again, or call Brad at 417-920-6719.';
- }).then(function(){btn.disabled=false;sendLabel='Send it to Brad';btn.textContent=sendLabel;});
+ }).then(function(){btn.disabled=false;if(!$('done').hidden)endEdit();btn.textContent=sendLabel;});
 });
-$('again').addEventListener('click',function(){$('done').hidden=true;$('form').hidden=false;$('name').value='';$('bring').value='';$('msg').textContent='';$('name').focus();});
+$('again').addEventListener('click',function(){$('done').hidden=true;$('form').hidden=false;endEdit();$('name').value='';$('bring').value='';$('msg').textContent='';$('name').focus();});
 
-var sendLabel='Send it to Brad';
+var sendLabel='Send it to Brad',editing='',GONE='__REMOVED__';
+function removal(name){var p=new URLSearchParams();p.append(E.name,name);p.append(E.coming,"Can't make it");p.append(E.bring,GONE);return fetch(FORM,{method:'POST',mode:'no-cors',body:p});}
+function endEdit(){editing='';$('rm').hidden=true;$('rmc').hidden=true;sendLabel='Send it to Brad';$('send').textContent=sendLabel;}
+$('rm').addEventListener('click',function(){$('rmq').textContent='Remove '+editing+' from the list?';$('rmc').hidden=false;});
+$('rmNo').addEventListener('click',function(){$('rmc').hidden=true;});
+$('rmYes').addEventListener('click',function(){var n=editing;if(!n)return;removal(n).then(function(){$('form').hidden=true;$('done').hidden=false;$('doneTitle').textContent='Removed';$('doneText').textContent=n+' is off the list.';endEdit();setTimeout(load,2500);setTimeout(load,7000);}).catch(function(){var m=$('msg');m.className='msg err';m.textContent='That didn\u2019t go through. Check your internet and try again.';});});
 function press(field,v){var g=document.querySelector('.opts[data-field="'+field+'"]');Array.prototype.forEach.call(g.children,function(c){c.setAttribute('aria-pressed',c.dataset.v===v?'true':'false')});state[field]=v||'';}
-function edit(g){$('done').hidden=true;$('form').hidden=false;$('name').value=g.name;
+function edit(g){editing=g.name;$('rm').hidden=false;$('rmc').hidden=true;$('done').hidden=true;$('form').hidden=false;$('name').value=g.name;
  press('coming',g.coming);press('we',g.we);
  var no=g.coming==="Can't make it";$('q-count').hidden=no;$('q-bring').hidden=no;$('q-we').hidden=no;
  state.count=g.count||1;$('countOut').textContent=state.count;$('bring').value=g.bring||'';
@@ -421,6 +435,7 @@ function render(r){var rows=(r&&r.table&&r.table.rows)||[],by={},order=[],wi=-1;
   if(!(k in by))order.push(k);
   var n=parseInt(cell(c,3),10);by[k]={name:name,coming:cell(c,2),count:(n>0&&n<100)?n:1,bring:cell(c,4),we:cell(c,5)};
   var g0=by[k],wn=wi>=0?parseInt(cell(c,wi),10):NaN;g0.players=g0.we==='Yes'?((wn>=1&&wn<=g0.count)?wn:g0.count):0;});
+ order=order.filter(function(k){return by[k].bring!==GONE});
  var people=0,dishes=0,we=0,list=$('list'),tl=$('tableList');list.textContent='';tl.textContent='';
  var skip=/^(no|none|nothing|n\/a|na|just myself|just me|myself)\W*$/i;
  order.forEach(function(k){var g=by[k],yes=g.coming==='Yes',maybe=g.coming==='Maybe';
