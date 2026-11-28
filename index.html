@@ -206,8 +206,8 @@ footer a{color:var(--gold);font-size:24px;text-decoration:none;display:inline-bl
         </div>
         <div class="q" id="q-bring">
           <label for="bring">Bringing anything? What?</label>
-          <small>Totally optional. There will be plenty.</small>
-          <input type="text" id="bring" maxlength="120" placeholder="Like: rolls, pie, or nothing!">
+          <small>Totally optional. More than one thing? Put a comma between them. One thing from your whole group is fine too.</small>
+          <input type="text" id="bring" maxlength="120" placeholder="Like: rolls, pie, or dessert (group)">
           <div class="chips" aria-label="Quick ideas">
             <button type="button" class="chip">A side</button>
             <button type="button" class="chip">A dessert</button>
@@ -253,7 +253,7 @@ footer a{color:var(--gold);font-size:24px;text-decoration:none;display:inline-bl
     <h2>Who's coming</h2>
     <div class="stats">
       <div class="stat"><b id="s-people">0</b><span>people coming</span></div>
-      <div class="stat"><b id="s-dishes">0</b><span>bringing something</span></div>
+      <div class="stat"><b id="s-dishes">0</b><span>dishes on the way</span></div>
       <div class="stat"><b id="s-we">0</b><span>people in the White Elephant</span></div>
     </div>
     <div id="listState" class="empty">Loading the list…</div>
@@ -424,11 +424,11 @@ function render(r){var rows=(r&&r.table&&r.table.rows)||[],by={},order=[],wi=-1;
  var people=0,dishes=0,we=0,list=$('list'),tl=$('tableList');list.textContent='';tl.textContent='';
  var skip=/^(no|none|nothing|n\/a|na|just myself|just me|myself)\W*$/i;
  order.forEach(function(k){var g=by[k],yes=g.coming==='Yes',maybe=g.coming==='Maybe';
-  if(yes)people+=g.count;var has=g.bring&&!skip.test(g.bring)&&(yes||maybe);if(has)dishes++;if(g.we==='Yes'&&(yes||maybe))we+=g.players;
+  if(yes)people+=g.count;var has=g.bring&&!skip.test(g.bring)&&(yes||maybe);var items=has?g.bring.split(/\s*[,;\n]+\s*/).filter(function(x){return x&&!skip.test(x)}):[];dishes+=items.length;if(g.we==='Yes'&&(yes||maybe))we+=g.players;
   var d=document.createElement('div');d.className='guest';
   var l=document.createElement('div'),nm=document.createElement('div');nm.className='nm';nm.textContent=g.name+((yes||maybe)&&g.count>1?' · '+g.count+' people':'');l.appendChild(nm);
   if(has){var br=document.createElement('div');br.className='br';br.textContent='Bringing: '+g.bring;l.appendChild(br);
-   var li=document.createElement('li');li.textContent=g.bring+' ('+g.name+')';tl.appendChild(li);}
+   items.forEach(function(it){var li=document.createElement('li');li.textContent=it+' ('+g.name+')';tl.appendChild(li);});}
   var tg=document.createElement('div');tg.className='tags';
   var a=document.createElement('span');a.className='tag2 '+(yes?'t-yes':maybe?'t-maybe':'t-no');a.textContent=yes?'Coming':maybe?'Maybe':'Can’t make it';tg.appendChild(a);
   if(g.we==='Yes'&&(yes||maybe)){var w=document.createElement('span');w.className='tag2 t-we';w.textContent='White Elephant'+(g.players>1?' \u00d7'+g.players:'');tg.appendChild(w);}
